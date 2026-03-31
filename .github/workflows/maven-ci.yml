@@ -1,18 +1,36 @@
-name: Maven CI
+name: Maven CI and Docker CD
 
 on:
   push:
   pull_request:
 
 jobs:
-  maven-test:
+  build-test-and-push:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v5
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B clean test
+
+      - name: Build and test with Maven
+        run: mvn -B clean package
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        if: github.event_name == 'push'
+        run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/java-maven-actions-lab:latest .
+
+      - name: Push Docker image
+        if: github.event_name == 'push'
+        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/java-maven-actions-lab:latest
